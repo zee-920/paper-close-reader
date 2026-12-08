@@ -1,2 +1,11 @@
-# paper-close-reader
-A Codex skill for side-by-side paper reading, translated highlights, and research annotations.
+# 双栏文献精读 · Paper Close Reader
+
+这是一项 Codex 技能，用来把一篇或一组论文做成双栏精读工作台。左侧看原文，右侧看段落定位、中文翻译或意译，以及单列的研究注释。
+
+将整个 `paper-close-reader` 文件夹放到 Codex 的用户技能目录 `~/.agents/skills/`，或放到项目的 `.agents/skills/`。它包含生成工作台所需的模板和 Python 3 脚本，脚本仅用标准库。按照你使用的 Codex 版本选择对应的技能目录。
+
+在聊天中提供论文 PDF 或 DOI，再输入：
+
+> 使用 $paper-close-reader 精读这两篇论文。重点解释模型输入、监督目标、实验划分和主结果。给出中文重点意译与研究注释，卡片能跳到对应的原文页。
+
+用浏览器打开生成的 HTML。修改阅读笔记时，更新输出目录中的 JSON，再调用技能或重新运行构建脚本。仓库只需分享技能指令、模板和脚本。

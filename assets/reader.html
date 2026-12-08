@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>双栏文献精读</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.6 system-ui, "Microsoft YaHei UI", sans-serif; color: #23343a; background: #f4f6f5; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    header { padding: 1rem clamp(1rem, 3vw, 2.5rem); background: #14353a; color: white; }
+    h1, h2, h3 { line-height: 1.28; overflow-wrap: anywhere; }
+    h1 { margin: 0 0 .8rem; font-size: 1.55rem; }
+    h2 { font-size: 1.25rem; margin: 0 0 .5rem; }
+    h3 { font-size: 1.08rem; margin: .3rem 0 .5rem; }
+    p { margin: .45rem 0; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
+    label { display: block; font-size: .86rem; }
+    input, select, button, textarea { font: inherit; }
+    input, select, textarea { border: 1px solid #a9b6b4; border-radius: .45rem; background: white; color: #23343a; padding: .38rem .62rem; }
+    select { max-width: min(38rem, 87vw); }
+    a { color: #08646a; text-underline-offset: .18em; }
+    button { padding: .25rem .6rem; border: 1px solid #a9b6b4; border-radius: .4rem; background: #f5faf8; color: #114e53; cursor: pointer; }
+    :focus-visible { outline: 3px solid #279b9b; outline-offset: 3px; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .9rem; padding: .9rem; align-items: start; }
+    section { min-width: 0; background: #fff; border: 1px solid #d6e0de; border-radius: .75rem; padding: 1rem; }
+    .original { position: sticky; top: .9rem; }
+    .source-links { display: flex; flex-wrap: wrap; gap: .9rem; margin: .55rem 0; }
+    iframe { display: block; width: 100%; height: 69vh; border: 1px solid #d6e0de; background: #edf1ef; border-radius: .4rem; }
+    article { padding: .85rem; margin: .85rem 0; border: 1px solid #d6e0de; border-left: 4px solid #38807b; border-radius: .45rem; }
+    .location, .muted { color: #4e6267; font-size: .86rem; }
+    .category { color: #136265; font-weight: 650; font-size: .82rem; }
+    .annotation { margin-top: .7rem; border-top: 1px solid #d6e0de; padding-top: .55rem; }
+    .body-text, blockquote { white-space: pre-wrap; overflow-wrap: anywhere; }
+    blockquote { margin: .55rem 0; border-left: 2px solid #bbc9c6; padding-left: .7rem; color: #364c53; }
+    textarea { width: 100%; min-height: 6rem; margin-top: .3rem; resize: vertical; }
+    @media (max-width: 780px) {
+      main { grid-template-columns: minmax(0, 1fr); gap: .75rem; padding: .75rem; }
+      .original { position: static; }
+      iframe { height: 50vh; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="heading"></h1>
+    <div class="toolbar">
+      <div><label for="paper">论文</label><select id="paper"></select></div>
+      <div><label for="filter">搜索当前论文的笔记</label><input id="filter" type="search"></div>
+    </div>
+  </header>
+  <main>
+    <section class="original" aria-labelledby="paper-title">
+      <h2 id="paper-title"></h2>
+      <p class="muted" id="coverage"></p>
+      <div class="source-links">
+        <a id="source" target="_blank" rel="noopener noreferrer">来源页面</a>
+        <a id="pdf-link" target="_blank" rel="noopener noreferrer">独立打开 PDF</a>
+      </div>
+      <p class="muted" id="page-status" aria-live="polite"></p>
+      <iframe id="pdf" title="论文原始 PDF"></iframe>
+    </section>
+    <section aria-labelledby="reading-title">
+      <h2 id="reading-title">重点段落与研究注释</h2>
+      <div id="cards"></div>
+      <label for="personal"><strong>我的批注</strong></label>
+      <textarea id="personal"></textarea>
+      <p class="muted" id="save-status" aria-live="polite"></p>
+    </section>
+  </main>
+  <script type="application/json" id="reader-data">__READER_DATA__</script>
+  <script>
+    const get = id => document.getElementById(id);
+    const data = JSON.parse(get('reader-data').textContent);
+    const selector = get('paper');
+    const filter = get('filter');
+    const personal = get('personal');
+    const frame = get('pdf');
+    const pdfLink = get('pdf-link');
+    const source = get('source');
+    let current;
+
+    function element(tag, content, className) {
+      const node = document.createElement(tag);
+      node.textContent = content;
+      if (className) node.className = className;
+      return node;
+    }
+
+    function loadPage(page, moveToSource = false) {
+      if (!current.pdf) return;
+      const url = new URL(current.pdf, location.href);
+      url.hash = `page=${page}`;
+      frame.src = url.href;
+      pdfLink.href = url.href;
+      get('page-status').textContent = `PDF 第 ${page} 页 · 内嵌失败时可独立打开`;
+      if (moveToSource && matchMedia('(max-width: 780px)').matches) {
+        frame.scrollIntoView({block: 'start'});
+      }
+    }
+
+    function renderCards() {
+      const cards = get('cards');
+      const query = filter.value.trim().toLocaleLowerCase();
+      const matches = current.cards.filter(card => Object.values(card).join(' ').toLocaleLowerCase().includes(query));
+      cards.replaceChildren();
+      if (!matches.length) cards.append(element('p', query ? '没有匹配的卡片。' : '暂无精读卡片。', 'muted'));
+      for (const card of matches) {
+        const article = document.createElement('article');
+        article.append(element('div', card.category, 'category'), element('h3', card.title));
+        const location = element('p', card.locator, 'location');
+        if (card.page) {
+          const button = element('button', `跳到 PDF 第 ${card.page} 页`);
+          button.type = 'button';
+          button.onclick = () => loadPage(card.page, true);
+          location.append(' ', button);
+        }
+        article.append(location);
+        if (card.excerpt) article.append(element('blockquote', card.excerpt));
+        article.append(element('strong', card.reading_label), element('p', card.reading, 'body-text'));
+        if (card.annotation) {
+          const annotation = element('div', '', 'annotation');
+          annotation.append(element('strong', '研究注释'), element('p', card.annotation, 'body-text'));
+          article.append(annotation);
+        }
+        cards.append(article);
+      }
+    }
+
+    function noteKey() {
+      return `paper-close-reader:${location.pathname}:${current.id}`;
+    }
+
+    function showPaper(id) {
+      current = data.papers.find(paper => paper.id === id);
+      filter.value = '';
+      get('paper-title').textContent = current.title;
+      get('coverage').textContent = [current.version, current.coverage].filter(Boolean).join(' · ');
+      source.hidden = !current.source;
+      if (current.source) source.href = current.source;
+      else source.removeAttribute('href');
+      frame.hidden = pdfLink.hidden = !current.pdf;
+      if (current.pdf) loadPage(1);
+      else {
+        frame.removeAttribute('src');
+        pdfLink.removeAttribute('href');
+        get('page-status').textContent = current.source ? '在来源页面查看原文。' : '此条目未附原文。';
+      }
+      personal.value = '';
+      try {
+        personal.value = localStorage.getItem(noteKey()) || '';
+        get('save-status').textContent = '批注仅保存在当前浏览器。';
+      } catch {
+        get('save-status').textContent = '浏览器存储不可用。关闭或切换论文前请复制批注。';
+      }
+      renderCards();
+    }
+
+    document.title = get('heading').textContent = data.title;
+    for (const paper of data.papers) {
+      const option = element('option', paper.title);
+      option.value = paper.id;
+      selector.append(option);
+    }
+    selector.onchange = () => showPaper(selector.value);
+    filter.oninput = renderCards;
+    personal.oninput = () => {
+      try {
+        localStorage.setItem(noteKey(), personal.value);
+        get('save-status').textContent = '批注已保存在当前浏览器。';
+      } catch {
+        get('save-status').textContent = '批注未保存。关闭或切换论文前请复制。';
+      }
+    };
+    showPaper(data.papers[0].id);
+  </script>
+</body>
+</html>

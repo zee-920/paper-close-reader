@@ -1,0 +1,4 @@
+interface:
+  display_name: "双栏文献精读"
+  short_description: "生成原文对照的双栏论文工作台，定位重点段落并提供中文意译和研究注释"
+  default_prompt: "使用 $paper-close-reader 精读我提供的论文，生成能跳到原文页码的双栏工作台。"
